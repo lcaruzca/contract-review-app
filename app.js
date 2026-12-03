@@ -1,7 +1,10 @@
 (function () {
   'use strict';
 
-  var WEBHOOK_URL = 'https://laine-caruzca.app.n8n.cloud/webhook/0798478b-f385-48a8-8efe-85dd021fc486';
+  // Ingestion: receives the PDF once, right after upload (binary form field "data").
+  var INGEST_URL = 'https://laine-caruzca.app.n8n.cloud/webhook/315c6912-6e5d-49be-a7e8-bb0a8ad23469';
+  // Chat: receives only the typed message, once per turn (form field "message").
+  var CHAT_URL = 'https://laine-caruzca.app.n8n.cloud/webhook/68e665ae-b895-4116-8d25-1a751a0ad1ee';
   var REQUEST_TIMEOUT_MS = 120000;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -26,8 +29,10 @@
   var messages = $('messages');
 
   var currentUrl = null;   // object URL for the preview
-  var currentFile = null;  // the uploaded File, sent to the webhook
-  var pending = false;     // true while a request is in flight
+  var ready = false;            // true once the current contract has been indexed
+  var ingestController = null;  // set only while an ingestion request is in flight
+  var statusWrap = null;        // the "Indexing contract…" chat message
+  var pending = false;          // true while a chat request is in flight
 
   // ---------- Contract upload & preview ----------
 
@@ -56,7 +61,6 @@
 
     if (currentUrl) URL.revokeObjectURL(currentUrl);
     currentUrl = URL.createObjectURL(file);
-    currentFile = file;
 
     // The browser's built-in PDF viewer scrolls independently of the chat.
     pdfFrame.src = currentUrl + '#navpanes=0&view=FitH';
@@ -71,8 +75,39 @@
     replaceBtn.hidden = false;
     fileChip.hidden = false;
 
-    addMessage('Loaded “' + file.name + '”. What would you like to know?', 'bot');
-    input.focus();
+    ingest(file);
+  }
+
+  // Sends the PDF to the ingestion webhook. Chat stays disabled until it succeeds.
+  function ingest(file) {
+    if (ingestController) {            // a previous upload is still indexing: drop it
+      ingestController.abort();
+      if (statusWrap) statusWrap.remove();
+    }
+    var controller = new AbortController();
+    ingestController = controller;
+    ready = false;
+    updateSendState();
+
+    statusWrap = addMessage('Indexing contract…', 'bot');
+    var bubble = statusWrap.querySelector('.bubble');
+
+    ingestContract(file, controller)
+      .then(function () {
+        if (ingestController !== controller) return; // superseded by a newer upload
+        ingestController = null;
+        ready = true;
+        bubble.textContent = 'Loaded “' + file.name + '”. What would you like to know?';
+        updateSendState();
+        input.focus();
+      })
+      .catch(function (err) {
+        if (ingestController !== controller) return;
+        ingestController = null;
+        bubble.textContent = 'Could not index “' + file.name + '”. ' + errorText(err) + ' Use “Replace file” to upload it again.';
+        bubble.classList.add('bubble-error');
+        updateSendState();
+      });
   }
 
   fileInput.addEventListener('change', function () {
@@ -237,15 +272,11 @@
     };
   }
 
-  function askWebhook(file, message) {
-    var body = new FormData();
-    body.append('file', file, file.name); // the contract (binary)
-    body.append('message', message);      // the user's question
-
-    var controller = new AbortController();
+  // POSTs form data and resolves with the response text; rejects on a non-2xx status.
+  function postForm(url, body, controller) {
     var timer = setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
 
-    return fetch(WEBHOOK_URL, { method: 'POST', body: body, signal: controller.signal })
+    return fetch(url, { method: 'POST', body: body, signal: controller.signal })
       .then(function (res) {
         return res.text().then(function (text) {
           if (!res.ok) {
@@ -253,10 +284,24 @@
             err.status = res.status;
             throw err;
           }
-          return normalizeAnswer(text);
+          return text;
         });
       })
       .finally(function () { clearTimeout(timer); });
+  }
+
+  // Ingestion: the contract as binary form-data, field name "data".
+  function ingestContract(file, controller) {
+    var body = new FormData();
+    body.append('data', file, file.name);
+    return postForm(INGEST_URL, body, controller);
+  }
+
+  // Chat: only the user's message. The backend holds the one indexed contract.
+  function askWebhook(message) {
+    var body = new FormData();
+    body.append('message', message);
+    return postForm(CHAT_URL, body, new AbortController()).then(normalizeAnswer);
   }
 
   function errorText(err) {
@@ -264,7 +309,7 @@
       return 'The request timed out. Please try again.';
     }
     if (err && err.status === 404) {
-      return 'The webhook was not found (404). In n8n, make sure the workflow is published and active, and that the URL is correct, then send again.';
+      return 'The webhook was not found (404). In n8n, check that the workflow is published and active, then try again.';
     }
     if (err instanceof TypeError) {
       return 'Could not reach the webhook. Check your connection and that the workflow allows requests from this page (CORS), then try again.';
@@ -275,7 +320,8 @@
   // ---------- Sending ----------
 
   function updateSendState() {
-    sendBtn.disabled = pending || input.value.trim() === '';
+    input.disabled = !ready; // no chatting until the contract is indexed
+    sendBtn.disabled = !ready || pending || input.value.trim() === '';
   }
 
   input.addEventListener('input', updateSendState);
@@ -283,15 +329,7 @@
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var text = input.value.trim();
-    if (!text || pending) return;
-
-    if (!currentFile) {
-      addMessage(text, 'user');
-      input.value = '';
-      updateSendState();
-      addMessage('Please upload a contract first, then ask your question again.', 'bot');
-      return;
-    }
+    if (!text || pending || !ready) return;
 
     addMessage(text, 'user');
     input.value = '';
@@ -301,7 +339,7 @@
 
     var typing = showTyping();
 
-    askWebhook(currentFile, text)
+    askWebhook(text)
       .then(function (data) {
         typing.remove();
         addAnswer(data);
@@ -315,4 +353,6 @@
         updateSendState();
       });
   });
+
+  updateSendState(); // chat starts disabled until a contract is uploaded and indexed
 })();
