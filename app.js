@@ -2,9 +2,9 @@
   'use strict';
 
   // Ingestion: receives the PDF once, right after upload (binary form field "data").
-  var INGEST_URL = 'https://laine-caruzca.app.n8n.cloud/webhook/315c6912-6e5d-49be-a7e8-bb0a8ad23469';
+  var INGEST_URL = window.APP_CONFIG.INGEST_WEBHOOK_URL;
   // Chat: receives only the typed message, once per turn (form field "message").
-  var CHAT_URL = 'https://laine-caruzca.app.n8n.cloud/webhook/68e665ae-b895-4116-8d25-1a751a0ad1ee';
+  var CHAT_URL = window.APP_CONFIG.CHAT_WEBHOOK_URL;
   var REQUEST_TIMEOUT_MS = 120000;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -33,6 +33,7 @@
   var ingestController = null;  // set only while an ingestion request is in flight
   var statusWrap = null;        // the "Indexing contract…" chat message
   var pending = false;          // true while a chat request is in flight
+  var contractName = null;      // name the current contract's chat is saved under
 
   // ---------- Contract upload & preview ----------
 
@@ -49,6 +50,25 @@
 
   function isPdf(file) {
     return file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  }
+
+  function contractNameFor(file) {
+    return file.name.replace(/\.[^.]*$/, '').trim() || 'Untitled contract';
+  }
+
+  // A different contract gets its own chat, starting with its saved messages.
+  function openChatFor(name) {
+    if (name === contractName) return;
+    contractName = name;
+    messages.replaceChildren();
+
+    window.chatHistory.fetchConversation(name)
+      .then(function (rows) {
+        if (contractName !== name || !rows.length) return;
+        messages.prepend(window.chatHistory.renderRows(rows));
+        scrollToBottom();
+      })
+      .catch(function (err) { console.warn('[chat history] restore failed', err); });
   }
 
   function loadFile(file) {
@@ -75,6 +95,7 @@
     replaceBtn.hidden = false;
     fileChip.hidden = false;
 
+    openChatFor(contractNameFor(file));
     ingest(file);
   }
 
@@ -195,7 +216,7 @@
     return m.wrap;
   }
 
-  function addAnswer(data) {
+  function answerMessage(data) {
     var m = createMessage('bot');
 
     var answer = document.createElement('p');
@@ -240,9 +261,22 @@
       m.bubble.appendChild(why);
     }
 
-    messages.appendChild(m.wrap);
+    return m.wrap;
+  }
+
+  function userMessage(text) {
+    var m = createMessage('user');
+    m.bubble.textContent = text;
+    return m.wrap;
+  }
+
+  function addAnswer(data) {
+    messages.appendChild(answerMessage(data));
     scrollToBottom();
   }
+
+  // Shared with the history view so saved chats look like live ones.
+  window.chatUI = { userMessage: userMessage, answerMessage: answerMessage };
 
   function showTyping() {
     var m = createMessage('bot');
@@ -338,15 +372,24 @@
     input.focus();
 
     var typing = showTyping();
+    var askedAbout = contractName;
 
     askWebhook(text)
       .then(function (data) {
         typing.remove();
-        addAnswer(data);
+        // If the contract was swapped meanwhile, save the answer but keep it out of the new chat.
+        if (contractName === askedAbout) addAnswer(data);
+        window.chatHistory.save({
+          contract_name: askedAbout,
+          question: text,
+          response: data.response,
+          citation: data.citation.length ? data.citation : null,
+          reasoning: data.reasoning || null
+        });
       })
       .catch(function (err) {
         typing.remove();
-        addMessage(errorText(err), 'bot', 'bubble-error');
+        if (contractName === askedAbout) addMessage(errorText(err), 'bot', 'bubble-error');
       })
       .finally(function () {
         pending = false;

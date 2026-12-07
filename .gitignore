@@ -1,0 +1,5 @@
+.env
+.env.*
+config.js
+.DS_Store
+.claude/

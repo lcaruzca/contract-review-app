@@ -1,30 +1,17 @@
 (function () {
   'use strict';
 
-  // Feedback form (frontend only). Kept separate from app.js so the contract
-  // upload and chat integration are untouched.
+  // Feedback form. Kept separate from app.js; saves to the Supabase `feedback` table.
 
   var MAX_COMMENT = 1000;
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  // ---------- Submit handler (TEMPORARY MOCK) ----------
-  // TODO: replace the body of this function with the Supabase insert.
-  // Contract: takes { rating, comment, name, email } and returns a Promise that
-  // resolves on success and rejects on failure. Nothing else in this file needs
-  // to change when the real call is wired in.
-  //
-  // To test the error state, open the page with ?feedback-mock=error.
   function submitFeedback(payload) {
-    var forceError = new URLSearchParams(window.location.search).get('feedback-mock') === 'error';
-    return new Promise(function (resolve, reject) {
-      setTimeout(function () {
-        if (forceError) {
-          reject(new Error('Mock submit failure'));
-        } else {
-          console.info('[feedback:mock] would submit', payload);
-          resolve();
-        }
-      }, 1200);
+    return window.db.insert('feedback', {
+      rating: payload.rating,
+      feedback: payload.comment,
+      name: payload.name,
+      email: payload.email
     });
   }
 
@@ -224,7 +211,8 @@
         setSubmitting(false);
         showSuccess();
       })
-      .catch(function () {
+      .catch(function (err) {
+        console.warn('[feedback] submit failed', err);
         setSubmitting(false);
         alertEl.hidden = false;      // role="alert" announces it; entered values are kept
         submitBtn.focus();

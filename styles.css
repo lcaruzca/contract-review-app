@@ -857,3 +857,33 @@ body {
   .typing span { animation: none; opacity: 0.6; }
   .spinner { animation: none; border-top-color: rgba(255, 255, 255, 0.4); border-right-color: var(--text-inverse); }
 }
+
+/* ==========================================================================
+   Chat history (reuses .modal, .messages, .form-alert)
+   ========================================================================== */
+.modal.modal-wide { width: min(640px, calc(100% - var(--space-8))); height: min(640px, calc(100dvh - var(--space-8))); }
+.history-header { justify-content: flex-start; border-bottom: 1px solid var(--border-subtle); }
+.history-header .modal-heading { flex: 1; }
+.modal-title { overflow-wrap: anywhere; }
+.history-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+.history-list { margin: 0; padding: var(--space-4); list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
+.history-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition: background var(--motion-fast), border-color var(--motion-fast);
+}
+.history-item:hover { background: var(--bg-sunken); border-color: var(--border-strong); }
+.history-name { font: var(--type-body-strong); color: var(--text-primary); overflow-wrap: anywhere; }
+.history-meta { font: var(--type-caption); color: var(--text-secondary); }
+.history-empty { margin: auto; padding: var(--space-6); color: var(--text-secondary); }
+.history-error { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); margin: auto; padding: var(--space-6); }
+.skeleton-list { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); }
+.skeleton { height: var(--space-14); background: var(--bg-sunken); border-radius: var(--radius-lg); animation: blink 1.2s infinite ease-in-out; }
