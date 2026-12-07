@@ -20,9 +20,17 @@
       </div>
       <h1>Contract Review</h1>
     </div>
-    <div id="file-chip" class="file-chip" hidden>
-      <span class="chip-dot" aria-hidden="true"></span>
-      <span id="chip-name" class="chip-name"></span>
+    <div class="header-right">
+      <div id="file-chip" class="file-chip" hidden>
+        <span class="chip-dot" aria-hidden="true"></span>
+        <span id="chip-name" class="chip-name"></span>
+      </div>
+      <button type="button" id="feedback-btn" class="btn-shell" aria-label="Send feedback" aria-haspopup="dialog">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span class="btn-shell-label">Feedback</span>
+      </button>
     </div>
   </header>
 
@@ -96,6 +104,88 @@
     </section>
   </main>
 
+  <!-- Feedback modal (frontend only; submit is mocked in feedback.js) -->
+  <dialog id="feedback-dialog" class="modal" aria-labelledby="feedback-title" aria-describedby="feedback-desc">
+    <div class="modal-header">
+      <div class="modal-heading">
+        <h2 id="feedback-title" class="modal-title">Send feedback</h2>
+        <p id="feedback-desc" class="modal-sub">Tell us how Contract Review is working for you.</p>
+      </div>
+      <button type="button" id="feedback-close" class="icon-btn" aria-label="Close feedback">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <form id="feedback-form" novalidate autocomplete="off">
+      <div class="modal-body">
+        <p id="feedback-alert" class="form-alert" role="alert" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>
+          </svg>
+          <span>We couldn’t send your feedback. Your answers are still here, so please try again.</span>
+        </p>
+
+        <fieldset id="feedback-fields" class="form-fields">
+          <fieldset id="field-rating" class="field" aria-describedby="rating-hint rating-error">
+            <legend class="label">Rating <span class="req" aria-hidden="true">*</span></legend>
+            <div class="rating">
+              <label class="rating-opt"><input class="visually-hidden" type="radio" name="rating" value="1" aria-label="1 out of 5, poor"><span aria-hidden="true">1</span></label>
+              <label class="rating-opt"><input class="visually-hidden" type="radio" name="rating" value="2" aria-label="2 out of 5"><span aria-hidden="true">2</span></label>
+              <label class="rating-opt"><input class="visually-hidden" type="radio" name="rating" value="3" aria-label="3 out of 5"><span aria-hidden="true">3</span></label>
+              <label class="rating-opt"><input class="visually-hidden" type="radio" name="rating" value="4" aria-label="4 out of 5"><span aria-hidden="true">4</span></label>
+              <label class="rating-opt"><input class="visually-hidden" type="radio" name="rating" value="5" aria-label="5 out of 5, excellent"><span aria-hidden="true">5</span></label>
+            </div>
+            <p id="rating-hint" class="rating-scale"><span>1 = Poor</span><span>5 = Excellent</span></p>
+            <p id="rating-error" class="field-error" hidden></p>
+          </fieldset>
+
+          <div class="field">
+            <label class="label" for="fb-comment">Feedback <span class="req" aria-hidden="true">*</span></label>
+            <textarea id="fb-comment" class="input textarea" name="comment" rows="4" maxlength="1000" required aria-describedby="comment-count comment-error" placeholder="What worked well, and what could be better?"></textarea>
+            <div class="field-foot">
+              <p id="comment-error" class="field-error" hidden></p>
+              <span id="comment-count" class="char-count" aria-live="off">0 / 1000</span>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label class="label" for="fb-name">Name <span class="opt">(optional)</span></label>
+              <input id="fb-name" class="input" type="text" name="name" maxlength="100" autocomplete="name" aria-describedby="name-error">
+              <p id="name-error" class="field-error" hidden></p>
+            </div>
+            <div class="field">
+              <label class="label" for="fb-email">Email <span class="opt">(optional)</span></label>
+              <input id="fb-email" class="input" type="email" name="email" maxlength="254" autocomplete="email" inputmode="email" aria-describedby="email-error">
+              <p id="email-error" class="field-error" hidden></p>
+            </div>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="modal-footer">
+        <span class="req-note"><span aria-hidden="true">*</span> Required</span>
+        <button type="button" id="feedback-cancel" class="btn-secondary">Cancel</button>
+        <button type="submit" id="feedback-submit" class="btn-primary">
+          <span class="spinner" aria-hidden="true" hidden></span>
+          <span id="feedback-submit-label">Submit feedback</span>
+        </button>
+      </div>
+    </form>
+
+    <div id="feedback-success" class="feedback-success" hidden>
+      <span class="success-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>
+      </span>
+      <h3 id="feedback-success-title" class="success-title" tabindex="-1">Thanks for your feedback</h3>
+      <p class="success-sub" role="status">We’ve received it and it helps us improve Contract Review.</p>
+      <button type="button" id="feedback-done" class="btn-primary">Close</button>
+    </div>
+  </dialog>
+
   <script src="app.js"></script>
+  <script src="feedback.js"></script>
 </body>
 </html>
